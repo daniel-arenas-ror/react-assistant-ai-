@@ -1,0 +1,5 @@
+{
+  "name": "AI Chat Widget",
+  "description": "A self-contained, embeddable AI chat widget that connects to an AI assistant and can be integrated into any webpage. It features a persistent chat history via cookies and a clean, modern user interface.",
+  "requestFramePermissions": []
+}
