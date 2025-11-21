@@ -35,7 +35,7 @@ const MessageComponent: React.FC<MessageProps> = ({ message, assistantAvatarUrl,
 
   return (
     <div className={cn('flex items-end space-x-2', isUser ? 'justify-end' : 'justify-start')}>
-      {!isUser && (
+      {!isUser && false && (
         <img src={assistantAvatarUrl} alt="Assistant" className="w-8 h-8 rounded-full self-start" />
       )}
       <div

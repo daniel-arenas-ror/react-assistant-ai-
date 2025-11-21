@@ -79,12 +79,12 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
           const newStreamId = `asst_msg_stream_${Date.now()}`;
           streamingMessageIdRef.current = newStreamId;
           // Add a placeholder message that will be populated with streamed content
-          //setMessages(prev => [...prev, {
-          //  id: newStreamId,
-          //  text: '',
-          //  sender: MessageSender.ASSISTANT,
-          //  timestamp: Date.now(),
-          //}]);
+          setMessages(prev => [...prev, {
+            id: newStreamId,
+            text: '',
+            sender: MessageSender.ASSISTANT,
+            timestamp: Date.now(),
+          }]);
           break;
         case 'message_chunk':
           if (streamingMessageIdRef.current && data.content) {
@@ -122,7 +122,14 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
 
   const handleSendMessage = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (inputValue.trim() === '' || isTyping) return;
+    if (isTyping){
+      // remove item with id streamingMessageIdRef.current
+      setMessages(prev => prev.filter(msg => msg.id !== streamingMessageIdRef.current));
+      setIsTyping(false);
+      streamingMessageIdRef.current = null;
+    }
+
+    if (inputValue.trim() === '') return;
 
     const userMessage: Message = {
       id: `user_msg_${Date.now()}`,
@@ -165,7 +172,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
           {messages.map((msg) => (
             <MessageComponent key={msg.id} message={msg} assistantAvatarUrl={assistant.avatarUrl} themeColor={themeColor} />
           ))}
-          {isTyping && !streamingMessageIdRef.current && <TypingIndicator assistantAvatarUrl={assistant.avatarUrl} />}
+          {isTyping && streamingMessageIdRef.current && <TypingIndicator assistantAvatarUrl={assistant.avatarUrl} />}
         </div>
         <div ref={messagesEndRef} />
       </div>
@@ -179,10 +186,9 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
             onChange={(e) => setInputValue(e.target.value)}
             placeholder="Type your message..."
             className={cn("flex-1 px-4 py-2 border rounded-full focus:outline-none focus:ring-2", themeRingColor)}
-            disabled={isTyping}
             aria-label="Chat input"
           />
-          <button type="submit" disabled={isTyping || !inputValue.trim()} className={cn("p-3 rounded-full text-white transition-colors duration-200", themeBgColor, 'disabled:bg-gray-300 hover:bg-opacity-90')} aria-label="Send message">
+          <button type="submit" disabled={!inputValue.trim()} className={cn("p-3 rounded-full text-white transition-colors duration-200", themeBgColor, 'disabled:bg-gray-300 hover:bg-opacity-90')} aria-label="Send message">
             <SendIcon className="w-5 h-5" />
           </button>
         </form>
