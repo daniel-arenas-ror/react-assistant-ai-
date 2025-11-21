@@ -37,7 +37,7 @@ export const createSubscription = (
   }
 
   subscription = consumer.subscriptions.create(
-    { channel: 'ConversationChannel', conversation_id: conversationId },
+    { channel: 'BroadcastMessageAiChannel', conversation_id: conversationId },
     {
       connected() {
         console.log('Action Cable connected for conversation:', conversationId);
@@ -48,7 +48,7 @@ export const createSubscription = (
         callbacks.onDisconnected?.();
       },
       received(data) {
-        // The component is responsible for parsing the data object
+        console.log('Action Cable received:', data);
         callbacks.onReceived(data);
       },
     }
@@ -61,7 +61,7 @@ export const sendMessage = (message: string) => {
   if (!subscription) {
     throw new Error("Action Cable subscription is not active. Cannot send message.");
   }
-  // This calls the 'speak' method on your ConversationChannel in Rails
+
   subscription.perform('speak', { message });
 };
 

@@ -27,9 +27,10 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const streamingMessageIdRef = useRef<string | null>(null);
 
-  const themeBgColor = `bg-${assistant.themeColor}`;
-  const themeTextColor = `text-${assistant.themeColor}`;
-  const themeRingColor = `focus:ring-${assistant.themeColor}`;
+  const themeColor = assistant.themeColor || 'blue-500';
+
+  const themeBgColor = `bg-${themeColor}`;
+  const themeRingColor = `focus:ring-${themeColor}`;
 
   // Load chat history from localStorage
   useEffect(() => {
@@ -70,18 +71,20 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
     if (!conversationId) return;
 
     const handleReceivedData = (data: { type: string; content?: string; message?: string }) => {
+      console.log("Received data from Action Cable:", data);
+
       switch (data.type) {
         case 'typing_start':
           setIsTyping(true);
           const newStreamId = `asst_msg_stream_${Date.now()}`;
           streamingMessageIdRef.current = newStreamId;
           // Add a placeholder message that will be populated with streamed content
-          setMessages(prev => [...prev, {
-            id: newStreamId,
-            text: '',
-            sender: MessageSender.ASSISTANT,
-            timestamp: Date.now(),
-          }]);
+          //setMessages(prev => [...prev, {
+          //  id: newStreamId,
+          //  text: '',
+          //  sender: MessageSender.ASSISTANT,
+          //  timestamp: Date.now(),
+          //}]);
           break;
         case 'message_chunk':
           if (streamingMessageIdRef.current && data.content) {
@@ -160,7 +163,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
       <div className="flex-1 p-4 overflow-y-auto bg-gray-50">
         <div className="flex flex-col space-y-4">
           {messages.map((msg) => (
-            <MessageComponent key={msg.id} message={msg} assistantAvatarUrl={assistant.avatarUrl} themeColor={assistant.themeColor} />
+            <MessageComponent key={msg.id} message={msg} assistantAvatarUrl={assistant.avatarUrl} themeColor={themeColor} />
           ))}
           {isTyping && !streamingMessageIdRef.current && <TypingIndicator assistantAvatarUrl={assistant.avatarUrl} />}
         </div>

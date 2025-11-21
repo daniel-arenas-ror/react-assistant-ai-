@@ -13,10 +13,6 @@ if (!BACKEND_URL) {
  * @returns A promise that resolves to the Assistant object.
  */
 export const getAssistantById = async (id: string): Promise<Assistant> => {
-  if (!BACKEND_URL) {
-    throw new Error("Backend URL is not configured.");
-  }
-
   console.log(`Fetching assistant with ID: ${id} from ${BACKEND_URL}`);
   
   try {
