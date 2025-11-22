@@ -26,7 +26,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const streamingMessageIdRef = useRef<string | null>(null);
 
   const themeColor = assistant.themeColor || 'blue-500';
 
@@ -61,24 +60,17 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
         case 'typing_start':
           setIsTyping(true);
           const newStreamId = `asst_msg_stream_${Date.now()}`;
-          streamingMessageIdRef.current = newStreamId;
 
           break;
         case 'answered_message':
-          console.log("streamingMessageIdRef.current: ", streamingMessageIdRef.current);
-          console.log("messages: ", messages);
-          console.log("data.content: ", data.content);
 
-          // Add a placeholder message that will be populated with streamed content
           setMessages(prev => [...prev, {
             id: data.id,
             text: data.content,
             sender: MessageSender.ASSISTANT,
             timestamp: Date.now(),
           }]);
-          
 
-          streamingMessageIdRef.current = null; // Reset for the next message
           break;
         case 'typing_end':
           setIsTyping(false);
@@ -101,13 +93,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
           break;
         case 'error':
           console.error("Received error from backend:", data.message);
-          if (streamingMessageIdRef.current) {
-            setMessages(prev => prev.map(msg =>
-              msg.id === streamingMessageIdRef.current ? { ...msg, text: `Sorry, an error occurred: ${data.message}` } : msg
-            ));
-          }
           setIsTyping(false);
-          streamingMessageIdRef.current = null;
           break;
       }
     };
@@ -125,10 +111,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
   const handleSendMessage = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (isTyping){
-      // remove item with id streamingMessageIdRef.current
-      setMessages(prev => prev.filter(msg => msg.id !== streamingMessageIdRef.current));
       setIsTyping(false);
-      streamingMessageIdRef.current = null;
     }
 
     if (inputValue.trim() === '') return;
@@ -141,7 +124,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
       );
     } catch (error) {
       console.error("Failed to send message via Action Cable:", error);
-      // Optionally, add an error message to the chat UI
     }
 
     setInputValue('');
@@ -169,7 +151,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
           {messages.map((msg) => (
             <MessageComponent key={msg.id} message={msg} assistantAvatarUrl={assistant.avatarUrl} themeColor={themeColor} />
           ))}
-          {isTyping && streamingMessageIdRef.current && <TypingIndicator assistantAvatarUrl={assistant.avatarUrl} />}
+          {isTyping && <TypingIndicator assistantAvatarUrl={assistant.avatarUrl} />}
         </div>
         <div ref={messagesEndRef} />
       </div>
