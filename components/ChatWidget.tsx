@@ -33,28 +33,11 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
   const themeBgColor = `bg-${themeColor}`;
   const themeRingColor = `focus:ring-${themeColor}`;
 
-  // Load chat history from localStorage
-  useEffect(() => {
-    try {
-      const savedMessages = localStorage.getItem(conversationId);
-      const initialMessages: Message[] = savedMessages
-        ? JSON.parse(savedMessages)
-        : [
-            {
-              id: `asst_msg_${Date.now()}`,
-              text: assistant.initialMessage,
-              sender: MessageSender.ASSISTANT,
-              timestamp: Date.now(),
-            },
-          ];
-      setMessages(initialMessages);
-    } catch (error) {
-      console.error("Failed to load or parse messages from localStorage", error);
-    }
-  }, [conversationId, assistant.initialMessage]);
-
   // Save chat history to localStorage
   useEffect(() => {
+    console.log("Saving messages to localStorage for conversationId:", conversationId);
+    console.log("messages: ", messages);
+
     try {
       localStorage.setItem(conversationId, JSON.stringify(messages));
     } catch (error) {
@@ -69,34 +52,36 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
 
   // Set up Action Cable connection
   useEffect(() => {
+    console.log("Setting up Action Cable subscription for assistant:", assistant.slug);
+
     if (!assistant) return;
 
     const handleReceivedData = (data: { id: string; type: string; content?: string; message?: string }) => {
-      console.log("Received data from Action Cable:", data);
-
       switch (data.type) {
         case 'typing_start':
           setIsTyping(true);
           const newStreamId = `asst_msg_stream_${Date.now()}`;
           streamingMessageIdRef.current = newStreamId;
+
+          break;
+        case 'answered_message':
+          console.log("streamingMessageIdRef.current: ", streamingMessageIdRef.current);
+          console.log("messages: ", messages);
+          console.log("data.content: ", data.content);
+
           // Add a placeholder message that will be populated with streamed content
           setMessages(prev => [...prev, {
-            id: newStreamId,
-            text: '',
+            id: data.id,
+            text: data.content,
             sender: MessageSender.ASSISTANT,
             timestamp: Date.now(),
           }]);
-          break;
-        case 'answered_message':
-          if (streamingMessageIdRef.current && data.content) {
-            setMessages(prev => prev.map(msg =>
-              msg.id === streamingMessageIdRef.current ? { ...msg, text: msg.text + data.content } : msg
-            ));
-          }
+          
+
+          streamingMessageIdRef.current = null; // Reset for the next message
           break;
         case 'typing_end':
           setIsTyping(false);
-          streamingMessageIdRef.current = null; // Reset for the next message
           break;
         case 'user_message_added':
           const userMessage: Message = {
@@ -135,7 +120,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
     return () => {
       actionCableService.unsubscribe();
     };
-  }, [conversationId]);
+  }, [assistant]);
 
   const handleSendMessage = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
