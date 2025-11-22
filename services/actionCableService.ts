@@ -6,7 +6,6 @@ if (!BACKEND_URL) {
   throw new Error("Backend URL not found. Please set the BACKEND_URL environment variable to use Action Cable.");
 }
 
-// Convert http(s):// URL to ws(s):// for the cable connection
 const cableUrl = BACKEND_URL.replace(/^http/, 'ws') + '/cable';
 
 let cable: Cable;
@@ -26,7 +25,7 @@ const getCable = (): Cable => {
 };
 
 export const createSubscription = (
-  conversationId: string,
+  assistantSlug: string,
   callbacks: ActionCableCallbacks
 ): Subscription => {
   const consumer = getCable();
@@ -37,10 +36,10 @@ export const createSubscription = (
   }
 
   subscription = consumer.subscriptions.create(
-    { channel: 'BroadcastMessageAiChannel', conversation_id: conversationId },
+    { channel: 'BroadcastMessageAiChannel', assistant_slug: assistantSlug },
     {
       connected() {
-        console.log('Action Cable connected for conversation:', conversationId);
+        console.log('Action Cable connected for conversation:', assistantSlug);
         callbacks.onConnected?.();
       },
       disconnected() {
@@ -57,12 +56,12 @@ export const createSubscription = (
   return subscription;
 };
 
-export const sendMessage = (message: string) => {
+export const sendMessage = (assistantSlug: string, conversationId: string, message: string) => {
   if (!subscription) {
     throw new Error("Action Cable subscription is not active. Cannot send message.");
   }
 
-  subscription.perform('speak', { message });
+  subscription.perform('speak', { assistantSlug, conversationId, message });
 };
 
 export const unsubscribe = () => {

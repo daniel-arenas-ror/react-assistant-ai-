@@ -14,13 +14,14 @@ interface ChatWidgetProps {
 }
 
 // Helper to get or create a persistent conversation ID.
-const useConversationId = (assistantId: string): [string] => {
-  const [conversationId] = useCookie(`conversation_id_${assistantId}`, () => `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
+const useConversationId = (assistantSlug: string): [string] => {
+  const [conversationId] = useCookie(`conversation_id_${assistantSlug}`, () => `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
   return [conversationId];
 };
 
 const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
-  const [conversationId] = useConversationId(assistant.id);
+  const [conversationId, setConversationId] = useState<string>('');
+  
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -68,9 +69,9 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
 
   // Set up Action Cable connection
   useEffect(() => {
-    if (!conversationId) return;
+    if (!assistant) return;
 
-    const handleReceivedData = (data: { type: string; content?: string; message?: string }) => {
+    const handleReceivedData = (data: { id: string; type: string; content?: string; message?: string }) => {
       console.log("Received data from Action Cable:", data);
 
       switch (data.type) {
@@ -86,7 +87,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
             timestamp: Date.now(),
           }]);
           break;
-        case 'message_chunk':
+        case 'answered_message':
           if (streamingMessageIdRef.current && data.content) {
             setMessages(prev => prev.map(msg =>
               msg.id === streamingMessageIdRef.current ? { ...msg, text: msg.text + data.content } : msg
@@ -96,6 +97,22 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
         case 'typing_end':
           setIsTyping(false);
           streamingMessageIdRef.current = null; // Reset for the next message
+          break;
+        case 'user_message_added':
+          const userMessage: Message = {
+            id: data.id,
+            text: data.content,
+            sender: MessageSender.USER,
+            timestamp: Date.now(),
+          };
+
+          setMessages(prev => [...prev, userMessage]);
+
+          break;
+        case 'set_conversation_id':
+          // Handle setting conversation ID if needed
+          console.log("Conversation ID set to:", data.content);
+          setConversationId(data.content);
           break;
         case 'error':
           console.error("Received error from backend:", data.message);
@@ -110,7 +127,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
       }
     };
 
-    actionCableService.createSubscription(conversationId, {
+    actionCableService.createSubscription(assistant.slug, {
       onReceived: handleReceivedData,
     });
 
@@ -131,17 +148,12 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
 
     if (inputValue.trim() === '') return;
 
-    const userMessage: Message = {
-      id: `user_msg_${Date.now()}`,
-      text: inputValue,
-      sender: MessageSender.USER,
-      timestamp: Date.now(),
-    };
-
-    setMessages(prev => [...prev, userMessage]);
-
     try {
-      actionCableService.sendMessage(inputValue);
+      actionCableService.sendMessage(
+        assistant.slug,
+        conversationId,
+        inputValue
+      );
     } catch (error) {
       console.error("Failed to send message via Action Cable:", error);
       // Optionally, add an error message to the chat UI
