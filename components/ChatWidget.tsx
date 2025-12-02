@@ -84,13 +84,14 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
           setConversationId(data.content);
           setCookie(`conversation_id_${assistant.slug}`, data.content, 30);
 
-          data.messages?.forEach((msg: { id: string; text: string; sender: string; timestamp: number }) => {
+          data.messages?.forEach((msg: { id: string; content: string; role: string; timestamp: number }) => {
             const message: Message = {
               id: msg.id,
-              text: msg.text,
-              sender: msg.sender === 'assistant' ? MessageSender.ASSISTANT : MessageSender.USER,
+              text: msg.content,
+              sender: msg.role === 'assistant' ? MessageSender.ASSISTANT : MessageSender.USER,
               timestamp: msg.timestamp,
             };
+
             setMessages(prev => [...prev, message]);
           });
 
