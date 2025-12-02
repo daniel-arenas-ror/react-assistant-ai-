@@ -13,6 +13,7 @@ export interface Message {
 
 export interface Assistant {
   id: string;
+  slug: string;
   name: string;
   description: string;
   avatarUrl: string;

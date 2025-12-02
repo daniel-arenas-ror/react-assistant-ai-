@@ -2,6 +2,7 @@
 import React from 'react';
 import { Message, MessageSender } from '../types';
 import { cn } from '../utils/cn';
+import Markdown from 'react-markdown'
 
 interface MessageProps {
   message: Message;
@@ -46,7 +47,22 @@ const MessageComponent: React.FC<MessageProps> = ({ message, assistantAvatarUrl,
             : `${themeBgColor} text-white rounded-bl-none`
         )}
       >
-        <p className="text-sm whitespace-pre-wrap" dangerouslySetInnerHTML={formatText(message.text)}></p>
+        <p className="text-sm whitespace-pre-wrap">
+          <Markdown
+          components={{
+            // Override the default rendering of the <a> tag
+            a: ({ node, ...props }) => (
+                <a 
+                  {...props} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                />
+              )
+            }}
+          >
+            {message.text}
+          </Markdown>
+        </p>
       </div>
     </div>
   );
