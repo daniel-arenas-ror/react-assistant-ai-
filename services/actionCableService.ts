@@ -26,6 +26,7 @@ const getCable = (): Cable => {
 
 export const createSubscription = (
   assistantSlug: string,
+  conversationId: string | null,
   callbacks: ActionCableCallbacks
 ): Subscription => {
   const consumer = getCable();
@@ -36,10 +37,15 @@ export const createSubscription = (
   }
 
   subscription = consumer.subscriptions.create(
-    { channel: 'BroadcastMessageAiChannel', assistant_slug: assistantSlug },
+    {
+      channel: 'BroadcastMessageAiChannel',
+      assistant_slug: assistantSlug,
+      conversation_id: conversationId,
+    },
     {
       connected() {
         console.log('Action Cable connected for conversation:', assistantSlug);
+
         callbacks.onConnected?.();
       },
       disconnected() {

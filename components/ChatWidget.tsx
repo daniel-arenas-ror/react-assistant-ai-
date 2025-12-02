@@ -3,7 +3,7 @@ import type { Assistant, Message } from '../types';
 import { MessageSender } from '../types';
 import MessageComponent from './Message';
 import TypingIndicator from './TypingIndicator';
-import { useCookie } from '../hooks/useCookie';
+import { getCookie, setCookie } from '../hooks/useCookie';
 import * as actionCableService from '../services/actionCableService';
 import { XIcon, SendIcon } from './icons';
 import { cn } from '../utils/cn';
@@ -13,14 +13,8 @@ interface ChatWidgetProps {
   onClose: () => void;
 }
 
-// Helper to get or create a persistent conversation ID.
-const useConversationId = (assistantSlug: string): [string] => {
-  const [conversationId] = useCookie(`conversation_id_${assistantSlug}`, () => `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
-  return [conversationId];
-};
-
 const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
-  const [conversationId, setConversationId] = useState<string>('');
+  const [conversationId, setConversationId] = useState<string>(getCookie(`conversation_id_${assistant.slug}`));
   
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -55,12 +49,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
 
     if (!assistant) return;
 
-    const handleReceivedData = (data: { id: string; type: string; content?: string; message?: string }) => {
+    const handleReceivedData = (data: { id: string; type: string; content?: string; message?: string, messages?: [] }) => {
       switch (data.type) {
         case 'typing_start':
           setIsTyping(true);
-          const newStreamId = `asst_msg_stream_${Date.now()}`;
-
+          break;
+        case 'typing_end':
+          setIsTyping(false);
           break;
         case 'answered_message':
 
@@ -71,9 +66,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
             timestamp: Date.now(),
           }]);
 
-          break;
-        case 'typing_end':
-          setIsTyping(false);
           break;
         case 'user_message_added':
           const userMessage: Message = {
@@ -86,10 +78,22 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
           setMessages(prev => [...prev, userMessage]);
 
           break;
-        case 'set_conversation_id':
+        case 'initial_load':
           // Handle setting conversation ID if needed
           console.log("Conversation ID set to:", data.content);
           setConversationId(data.content);
+          setCookie(`conversation_id_${assistant.slug}`, data.content, 30);
+
+          data.messages?.forEach((msg: { id: string; text: string; sender: string; timestamp: number }) => {
+            const message: Message = {
+              id: msg.id,
+              text: msg.text,
+              sender: msg.sender === 'assistant' ? MessageSender.ASSISTANT : MessageSender.USER,
+              timestamp: msg.timestamp,
+            };
+            setMessages(prev => [...prev, message]);
+          });
+
           break;
         case 'error':
           console.error("Received error from backend:", data.message);
@@ -98,7 +102,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ assistant, onClose }) => {
       }
     };
 
-    actionCableService.createSubscription(assistant.slug, {
+    actionCableService.createSubscription(assistant.slug, conversationId, {
       onReceived: handleReceivedData,
     });
 
